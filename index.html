@@ -1032,10 +1032,24 @@ $('#expBtn').onclick = async () => {
     ps.push({ id: p.id, thumb: p.thumb, w: p.w, h: p.h, full: p.full ? await blob2b64(p.full) : null });
   }
   const data = { app: 'travel-souvenir', version: 1, exportedAt: new Date().toISOString(), items, photos: ps };
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  const filename = `souvenir-backup-${new Date().toISOString().slice(0, 10)}.json`;
+
+  // 喺 claude.ai Artifact 入面要經 downloads capability；其他地方用普通下載連結
+  try {
+    const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
+    if (dl && dl.save) {
+      await dl.save({ filename, data: blob });
+      toast('備份檔已儲存');
+      return;
+    }
+  } catch (err) {
+    if (err && err.code === 'declined') { toast('取消咗'); return; }
+    console.warn('downloads capability 用唔到，改用連結下載', err);
+  }
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url;
-  a.download = `souvenir-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.href = url; a.download = filename;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
   toast('備份檔已下載');
